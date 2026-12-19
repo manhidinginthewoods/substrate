@@ -7,6 +7,7 @@
 | Live playable build (Vercel) | `<VERCEL_URL>` |
 | 45s X demo video / GIF | `<DEMO_VIDEO_URL>` |
 | Real `--live` Savant 1.4 telemetry | `<LIVE_EVAL_TABLE>` |
+| Source code (GitHub) | https://github.com/manhidinginthewoods/substrate |
 
 SUBSTRATE is a spiritual successor to Bitburner for the 2027–2036 AI-run world: you command a
 fleet of GPUs, autonomous agents, inference SLAs, adversarial order books, data brokers, fiber
