@@ -4,7 +4,7 @@
 
 | Artifact | Link |
 | --- | --- |
-| Live playable build (Vercel) | `<VERCEL_URL>` |
+| Live playable build (Vercel) | https://substrateq.vercel.app/ |
 | 45s X demo video / GIF | `<DEMO_VIDEO_URL>` |
 | Real `--live` Savant 1.4 telemetry | `<LIVE_EVAL_TABLE>` |
 | Source code (GitHub) | https://github.com/manhidinginthewoods/substrate |
