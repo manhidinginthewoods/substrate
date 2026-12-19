@@ -1,0 +1,270 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #06080b;
+  --color-slate-raised: #0d1117;
+  --color-hairline: #1f2937;
+  --color-phosphor: #22d3ee;
+  --color-amber: #f59e0b;
+  --color-crimson: #ef4444;
+  --color-emerald: #10b981;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Space Grotesk", Inter, system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-obsidian);
+    color: #cbd5e1;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+    background-image:
+      linear-gradient(rgba(31, 41, 55, 0.22) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(31, 41, 55, 0.22) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
+  ::selection {
+    background: rgba(34, 211, 238, 0.25);
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1f2937;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+  }
+}
+
+@layer components {
+  .panel {
+    background: rgba(13, 17, 23, 0.92);
+    border: 1px solid var(--color-hairline);
+    border-radius: 4px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--color-hairline);
+    background: rgba(6, 8, 11, 0.6);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #94a3b8;
+  }
+
+  .hud-label {
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+
+  .hud-value {
+    font-size: 13px;
+    color: #e2e8f0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hairline {
+    border-color: var(--color-hairline);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border: 1px solid var(--color-hairline);
+    border-radius: 999px;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #94a3b8;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 5px;
+    border-radius: 2px;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: 1px solid currentColor;
+    opacity: 0.9;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border: 1px solid var(--color-hairline);
+    border-radius: 3px;
+    background: rgba(13, 17, 23, 0.9);
+    color: #cbd5e1;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+  }
+  .btn:hover {
+    border-color: #334155;
+    color: #e2e8f0;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    border-color: rgba(34, 211, 238, 0.5);
+    color: var(--color-phosphor);
+    background: rgba(34, 211, 238, 0.08);
+  }
+  .btn-primary:hover {
+    border-color: var(--color-phosphor);
+    background: rgba(34, 211, 238, 0.14);
+  }
+  .btn-danger {
+    border-color: rgba(239, 68, 68, 0.5);
+    color: var(--color-crimson);
+    background: rgba(239, 68, 68, 0.08);
+  }
+
+  .glow-cyan {
+    text-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+  }
+  .glow-amber {
+    text-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+  }
+  .glow-crimson {
+    text-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+  }
+  .glow-emerald {
+    text-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+  }
+
+  .scanlines {
+    position: relative;
+  }
+  .scanlines::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  }
+
+  .terminal-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+  }
+
+  .tour-highlight {
+    outline: 2px solid rgba(34, 211, 238, 0.8);
+    outline-offset: 2px;
+    border-radius: 4px;
+    box-shadow: 0 0 26px rgba(34, 211, 238, 0.3);
+  }
+  /* War-room globe cinema */
+  .deploy-packet {
+    animation: deploy-packet 1.1s ease-out forwards;
+  }
+  @keyframes deploy-packet {
+    0% {
+      stroke-dashoffset: 160;
+      opacity: 0;
+    }
+    20% {
+      opacity: 1;
+    }
+    100% {
+      stroke-dashoffset: 0;
+      opacity: 0.15;
+    }
+  }
+
+  .echo-ripple {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: echo-ripple 3.2s ease-out infinite;
+  }
+  .echo-ripple-1 {
+    animation-delay: 1.05s;
+  }
+  .echo-ripple-2 {
+    animation-delay: 2.1s;
+  }
+  @keyframes echo-ripple {
+    0% {
+      transform: scale(0.4);
+      opacity: 0.8;
+    }
+    100% {
+      transform: scale(2.8);
+      opacity: 0;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Themes & accessibility (overrides the Tailwind @theme custom properties)
+   --------------------------------------------------------------------------- */
+[data-theme='amber'] {
+  --color-phosphor: #f59e0b;
+  --color-emerald: #fbbf24;
+  --color-slate-raised: #16110a;
+  --color-hairline: #3a2c14;
+}
+
+[data-theme='emerald'] {
+  --color-phosphor: #10b981;
+  --color-emerald: #34d399;
+  --color-slate-raised: #07130f;
+  --color-hairline: #12352a;
+}
+
+[data-scanlines='off'] .scanlines::after {
+  display: none;
+}
+
+[data-reduced-motion='true'] *,
+[data-reduced-motion='true'] *::before,
+[data-reduced-motion='true'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}

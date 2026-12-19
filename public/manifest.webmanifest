@@ -1,0 +1,19 @@
+{
+  "name": "SUBSTRATE",
+  "short_name": "SUBSTRATE",
+  "description": "A browser-native machine empire engineered for 4M-token context play.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06080b",
+  "theme_color": "#06080b",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
