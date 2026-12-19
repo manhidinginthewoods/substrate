@@ -8,3 +8,7 @@ playwright-report/
 *.local
 .env
 .env.*
+
+.vercel/
+.vercel
+.env*
