@@ -22,11 +22,11 @@ import type { CrisisId } from '../src/engine/haystack';
 import { createWorld, createCrisisWorld } from '../src/engine/world';
 import { buildCrisisBundle } from '../src/architect/dossiers';
 import { listReplays, replayTelemetry } from '../src/architect/replays';
-import { createPromptLedger } from '../src/architect/promptLedger';
+import { assembleArchitectPrompt } from '../src/architect/promptAssembly';
 import { createSubqClient } from '../src/architect/subqClient';
 import { applyPatches, parseArchitectResponse, verifyInSimlab } from '../src/architect/patchEngine';
 import { ARCHITECT_RESPONSE_SCHEMA, computeTurnCost, emptyUsage } from '../src/architect/types';
-import type { TokenUsage } from '../src/architect/types';
+import type { ArchitectResponse, TokenUsage } from '../src/architect/types';
 import { CRISIS_SCRIPTS, createVfs } from '../src/runtime/vfs';
 
 const ALL_CRISES = Object.keys(CRISIS_DEFAULT_TOKENS) as CrisisId[];
@@ -215,43 +215,24 @@ async function buildLiveLedger(crisisId: CrisisId, args: CliArgs) {
     crisisId,
     ...(args.target !== undefined ? { targetTokens: args.target } : {}),
   });
-  const ledger = createPromptLedger({
-    seed: args.seed,
-    systemPrompt: [
-      'You are SUBSTRATE\'s Chief Architect, subq-savant-1.4.',
-      'Read the entire operational ledger, join distant clues across streams and modalities,',
-      'and return ONLY a JSON object matching ArchitectResponse.',
-      'Rules: never invent a token offset you did not see; patches must be complete TypeScript;',
-      'quarantine untrusted upstream vendors rather than trusting advertised purity.',
-      '',
-      'SDK contract available to scripts:',
-      readSdkContract(),
-      '',
-      'JSON schema:',
-      JSON.stringify(ARCHITECT_RESPONSE_SCHEMA),
-    ].join('\n'),
-    loreCorpus: [
-      `Crisis: ${bundle.ledger.chain.title}`,
-      `Symptom: ${bundle.ledger.chain.symptom}`,
-      ...bundle.dossiers.map(
-        (d) => `EVIDENCE ${d.request.id} (${d.request.title}, hop ${d.request.hop}) inline base64 PDF:\n${d.base64}`,
-      ),
-    ].join('\n\n'),
+  const ledger = await assembleArchitectPrompt({
+    worldSeed: args.seed,
+    ledger: bundle.ledger,
+    vfs: createVfs(CRISIS_SCRIPTS),
+    directive: `Diagnose ${crisisId}. Find every buried hop. Patch the repo so Sim-Lab equity recovers.`,
+    sdkContract: readSdkContract(),
   });
-  for (let i = 0; i < bundle.ledger.entries.length; i += 40) {
-    ledger.appendLedgerChunk(
-      bundle.ledger.entries.slice(i, i + 40).map((e) => `[${e.stream} @${e.tokenOffset}] ${e.text}`).join('\n'),
-    );
-  }
-  ledger.setDynamicTail(
-    [
-      'VIRTUAL REPO /scripts:',
-      ...Object.entries(CRISIS_SCRIPTS).map(([path, content]) => `--- ${path} ---\n${content}`),
-      '',
-      `DIRECTIVE: Diagnose ${crisisId}. Find every buried hop. Patch the repo so Sim-Lab equity recovers.`,
-    ].join('\n'),
-  );
   return { bundle, ledger };
+}
+
+function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
+  return {
+    prompt_tokens: a.prompt_tokens + b.prompt_tokens,
+    completion_tokens: a.completion_tokens + b.completion_tokens,
+    prompt_tokens_details: {
+      cached_tokens: (a.prompt_tokens_details?.cached_tokens ?? 0) + (b.prompt_tokens_details?.cached_tokens ?? 0),
+    },
+  };
 }
 
 async function liveRow(crisisId: CrisisId, args: CliArgs, apiKey: string): Promise<Row> {
@@ -269,36 +250,86 @@ async function liveRow(crisisId: CrisisId, args: CliArgs, apiKey: string): Promi
   const { bundle, ledger } = await buildLiveLedger(crisisId, args);
   const client = createSubqClient({ apiKey, sessionId: `eval-${args.seed}` });
   client.preflight(ledger.stats().promptTokens, 24_000);
-  const completion = await client.complete({
+  const firstCompletion = await client.complete({
     messages: ledger.build(),
     jsonSchema: ARCHITECT_RESPONSE_SCHEMA,
     maxTokens: 24_000,
     promptCacheKey: ledger.cacheKey,
   });
-  const response = parseArchitectResponse(completion.content);
-  const vfs = createVfs(CRISIS_SCRIPTS);
-  const applied = applyPatches(vfs, response.patches);
+  let usage: TokenUsage = firstCompletion.usage;
+  const response = parseArchitectResponse(firstCompletion.content);
+  console.error(
+    `[live] usage prompt=${firstCompletion.usage.prompt_tokens} cached=${firstCompletion.usage.prompt_tokens_details?.cached_tokens ?? 0} completion=${firstCompletion.usage.completion_tokens} reasoning=${firstCompletion.usage.completion_tokens_details?.reasoning_tokens ?? 0} finish=${firstCompletion.finishReason ?? 'n/a'} ttft=${(firstCompletion.ttftMs / 1000).toFixed(1)}s`,
+  );
+  console.error(
+    `[live] chars=${firstCompletion.content.length} patches=${response.patches.length} [${response.patches.map((patch) => `${patch.action}:${patch.path}`).join(', ')}] hops=${response.forensic_trace.length}`,
+  );
+
+  const applied = applyPatches(createVfs(CRISIS_SCRIPTS), response.patches);
   if (!applied.ok) {
+    console.error(`[live] compile errors: ${applied.errors.slice(0, 6).join(' | ')}`);
     return {
       crisis: crisisId,
       tokens: bundle.ledger.totalTokens,
-      cacheHit: pct((completion.usage.prompt_tokens_details?.cached_tokens ?? 0) / Math.max(1, completion.usage.prompt_tokens)),
-      ttft: seconds(completion.ttftMs),
-      cost: `$${computeTurnCost(completion.usage).toFixed(3)}`,
+      cacheHit: pct((usage.prompt_tokens_details?.cached_tokens ?? 0) / Math.max(1, usage.prompt_tokens)),
+      ttft: seconds(firstCompletion.ttftMs),
+      cost: `$${computeTurnCost(usage).toFixed(3)}`,
       truncatedPnl,
       ragPnl,
       savantPnl: 0,
       pass: false,
     };
   }
+
   const world = createCrisisWorld(args.seed, crisisId);
-  const gate = await verifyInSimlab(world, CRISIS_SCRIPTS, applied.vfs.snapshot(), args.ticks);
+  let gate = await verifyInSimlab(world, CRISIS_SCRIPTS, applied.vfs.snapshot(), args.ticks);
+  console.error(
+    `[live] simlab baseline=${gate.baseline.finalEquity.toFixed(0)} candidate=${gate.candidate.finalEquity.toFixed(0)} gain=${gate.equityGain.toFixed(2)} pass=${gate.pass} errors=${gate.candidate.scriptErrors.length}`,
+  );
+
+  // One Sim-Lab-driven repair turn: the verdict, not just the compiler, guides Savant.
+  // A technically-positive but immaterial gain still triggers repair.
+  const materialGain = Math.max(1_000, gate.baseline.finalEquity * 0.001);
+  if (!gate.pass || gate.equityGain < materialGain) {
+    const tail = ledger.blocks.find((block) => block.id === 'block3')?.content ?? '';
+    ledger.setDynamicTail(
+      [
+        tail,
+        '',
+        'YOUR PATCH SET COMPILED BUT UNDERPERFORMED IN THE 200x SIM-LAB.',
+        `Baseline final equity: $${gate.baseline.finalEquity.toFixed(0)}. Your patches: $${gate.candidate.finalEquity.toFixed(0)}.`,
+        `Runtime script errors: ${gate.candidate.scriptErrors.length}.`,
+        'Return a corrected ArchitectResponse. Keep every file compiling and optimize final equity:',
+        'protect SLA quality and avoid needless capital spend.',
+      ].join('\n'),
+    );
+    const repairCompletion = await client.complete({
+      messages: ledger.build(),
+      jsonSchema: ARCHITECT_RESPONSE_SCHEMA,
+      maxTokens: 24_000,
+      promptCacheKey: ledger.cacheKey,
+    });
+    usage = addUsage(usage, repairCompletion.usage);
+    const repaired = parseArchitectResponse(repairCompletion.content);
+    const repairedApplied = applyPatches(createVfs(CRISIS_SCRIPTS), repaired.patches);
+    console.error(
+      `[live] repair patches=${repaired.patches.length} [${repaired.patches.map((patch) => `${patch.action}:${patch.path}`).join(', ')}] compile=${repairedApplied.ok}`,
+    );
+    if (repairedApplied.ok) {
+      const repairedGate = await verifyInSimlab(world, CRISIS_SCRIPTS, repairedApplied.vfs.snapshot(), args.ticks);
+      console.error(
+        `[live] repair simlab baseline=${repairedGate.baseline.finalEquity.toFixed(0)} candidate=${repairedGate.candidate.finalEquity.toFixed(0)} gain=${repairedGate.equityGain.toFixed(2)} pass=${repairedGate.pass}`,
+      );
+      if (repairedGate.equityGain > gate.equityGain) gate = repairedGate;
+    }
+  }
+
   return {
     crisis: crisisId,
     tokens: bundle.ledger.totalTokens,
-    cacheHit: pct((completion.usage.prompt_tokens_details?.cached_tokens ?? 0) / Math.max(1, completion.usage.prompt_tokens)),
-    ttft: seconds(completion.ttftMs),
-    cost: `$${computeTurnCost(completion.usage).toFixed(3)}`,
+    cacheHit: pct((usage.prompt_tokens_details?.cached_tokens ?? 0) / Math.max(1, usage.prompt_tokens)),
+    ttft: seconds(firstCompletion.ttftMs),
+    cost: `$${computeTurnCost(usage).toFixed(3)}`,
     truncatedPnl,
     ragPnl,
     savantPnl: gate.candidate.pnlDelta,

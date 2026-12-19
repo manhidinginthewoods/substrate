@@ -11,7 +11,6 @@ import { generateDossier } from './dossiers';
 import { ARCHITECT_RESPONSE_SCHEMA } from './types';
 import type { WorldLedger } from '../engine/haystack';
 import type { Vfs } from '../runtime/vfs';
-import sdkDts from '../runtime/sdk.d.ts?raw';
 
 export interface AssemblePromptOptions {
   worldSeed: number;
@@ -22,11 +21,13 @@ export interface AssemblePromptOptions {
   extraTail?: string[];
   /** Prior turns of this session; kept in Block 4 so Blocks 1-3 stay identical. */
   history?: ReadonlyArray<{ role: string; content: string }>;
+  /** The SDK contract text (Vite ?raw in the UI, fs in the CLI). */
+  sdkContract?: string;
 }
 
 /** Build the exact prefix-cached 4-block prompt for a Savant turn. */
 export async function assembleArchitectPrompt(options: AssemblePromptOptions): Promise<PromptLedger> {
-  const { worldSeed, ledger, vfs, directive, extraTail = [], history = [] } = options;
+  const { worldSeed, ledger, vfs, directive, extraTail = [], history = [], sdkContract = '' } = options;
   const dossiers = await Promise.all(
     ledger.chain.evidence.map((request) => generateDossier(ledger.chain.id, request)),
   );
@@ -36,9 +37,12 @@ export async function assembleArchitectPrompt(options: AssemblePromptOptions): P
     systemPrompt: [
       "You are SUBSTRATE's Chief Architect, subq-savant-1.4. Read the full ledger and return ONLY JSON matching ArchitectResponse.",
       'Never invent token offsets. Patches must be complete TypeScript.',
+      'Return 2-4 patches with complete file contents. Never return an empty patches array.',
+      'The Sim-Lab objective is final equity: protect SLA quality (verifier drift, poisoned feeds)',
+      'and avoid needless capital spend unless a hub is actually throttled.',
       '',
       'SDK contract:',
-      sdkDts,
+      sdkContract,
       '',
       'JSON schema:',
       JSON.stringify(ARCHITECT_RESPONSE_SCHEMA),

@@ -383,4 +383,12 @@ describe('verifyInSimlab', () => {
     expect(gate.candidate.scriptErrors.length).toBeGreaterThan(0);
     expect(gate.reason).toMatch(/error/);
   });
+
+  it('rejects a neutral patch with no material equity gain', async () => {
+    const world = createWorld(1, 'crisis');
+    const gate = await verifyInSimlab(world, CRISIS_SCRIPTS, CRISIS_SCRIPTS, 60);
+    expect(gate.equityGain).toBe(0);
+    expect(gate.pass).toBe(false);
+    expect(gate.reason).toMatch(/did not beat baseline/);
+  });
 });

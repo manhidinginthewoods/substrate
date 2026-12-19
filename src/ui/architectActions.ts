@@ -20,6 +20,7 @@ import { applyPatches, parseArchitectResponse, verifyInSimlab } from '../archite
 import { listReplays, replayTelemetry } from '../architect/replays';
 import { ARCHITECT_RESPONSE_SCHEMA, computeTurnCost } from '../architect/types';
 import type { ArchitectPatch } from '../architect/types';
+import sdkDts from '../runtime/sdk.d.ts?raw';
 
 let messageSeq = 0;
 
@@ -148,6 +149,7 @@ async function runLive(id: string, directive: string): Promise<void> {
     vfs: store.vfs,
     directive,
     history: getArchitectHistory(),
+    sdkContract: sdkDts,
   });
 
   const endpointModel = endpointConfigFor(settings);

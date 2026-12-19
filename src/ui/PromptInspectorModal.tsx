@@ -22,6 +22,7 @@ import {
   simulateEconomics,
 } from '../architect/economics';
 import { getArchitectHistory } from './architectActions';
+import sdkDts from '../runtime/sdk.d.ts?raw';
 import type { PromptBlockId, PromptLedger } from '../architect/promptLedger';
 
 export interface PromptInspectorModalProps {
@@ -109,6 +110,7 @@ export function PromptInspectorModal({ open, onClose }: PromptInspectorModalProp
           vfs,
           directive: 'Inspect the full ledger, join every buried hop, and patch the repo.',
           history: getArchitectHistory(),
+          sdkContract: sdkDts,
         });
         if (cancelled) return;
         setPrompt(assembled);
